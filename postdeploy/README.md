@@ -159,7 +159,7 @@ PowerStacksAppInventory_CL    | take 10
 PowerStacksDriverInventory_CL | take 10
 ```
 
-If rows appear, ingestion is working. The Windows and macOS inventory scripts populate these tables. App Usage, when metering is on, writes only to `PowerStacksAppInventory_CL`. `PowerStacksAppUsage_CL` is a legacy table from the earlier prototype collector and is no longer used (see the App Usage section of the main README).
+If rows appear, ingestion is working. The Windows and macOS inventory scripts populate these tables. App Usage, when metering is on, writes only to `PowerStacksAppInventory_CL`. Ignore `PowerStacksAppUsage_CL` if your workspace has it (see the App Usage section of the main README).
 
 ---
 
