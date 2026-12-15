@@ -158,7 +158,7 @@ App Usage is part of the Windows inventory script. It writes only to `PowerStack
 
 New deployments already have the App Usage columns. For a deployment made before App Usage, see [Add the App Usage columns to an existing deployment](#add-the-app-usage-columns-to-an-existing-deployment) before you turn metering on.
 
-`PowerStacksAppUsage_CL` is a legacy table from the earlier prototype collector. App Usage doesn't use it. `postdeploy/New-PowerStacksInventoryTables.ps1` still creates it, pending a decision on whether to remove it; the **Deploy to Azure** template and Terraform don't create it.
+App Usage has no table of its own. If your workspace has a table named `PowerStacksAppUsage_CL`, ignore it: earlier versions of `postdeploy/New-PowerStacksInventoryTables.ps1` created it for a prototype, and no released inventory script or report uses it.
 
 ---
 
@@ -264,7 +264,9 @@ The script backs up the current DCR, puts the backup back, and checks that the D
 | With App Usage, metering on, run split across rows | Without the App Usage columns | **Not supported.** The DCR drops the run columns, so rows 2 and later arrive as ordinary rows that hold only part of the data, and inventory for that device breaks. |
 | With App Usage, metering on | With the App Usage columns, after the 30-minute wait | Everything arrives. |
 
-That's why turning metering on requires three things: this update, the 30-minute wait, and the BI for Intune release that reads split runs.
+That's why this update and the 30-minute wait come before you turn metering on.
+
+Reports need BI for Intune version 71 or later. No version combines the rows of a split run yet: it reads each device's newest row. The inventory script sends row 1, which normally has the complete app list, last, so most of those devices still report correctly. The app list can be incomplete or empty when row 1 fails to upload or the app list alone doesn't fit in one row. Nearly every device sends a single row and isn't affected.
 
 ### Terraform deployments
 
@@ -292,7 +294,7 @@ The tables share a common identity header (`TimeGenerated`, `ComputerName_s`, `M
 |---|---|
 | `TimeGenerated` | datetime |
 | `ComputerName_s` | string |
-| `ManagedDeviceID_g` | string (GUID) |
+| `ManagedDeviceID_g` | string (holds a GUID) |
 | `Microsoft365_b` | boolean |
 | `Warranty_b` | boolean |
 | `DeviceDetails1_s` ... `DeviceDetails10_s` | string |
@@ -305,7 +307,7 @@ The ten `DeviceDetails` slots carry inventory payloads serialized by the Windows
 |---|---|
 | `TimeGenerated` | datetime |
 | `ComputerName_s` | string |
-| `ManagedDeviceID_g` | string (GUID) |
+| `ManagedDeviceID_g` | string (holds a GUID) |
 | `InstalledApps1_s` ... `InstalledApps10_s` | string |
 | `AppUsageEnabled_b` | boolean |
 | `WatchingSince_t` | datetime |
@@ -317,7 +319,7 @@ The ten `DeviceDetails` slots carry inventory payloads serialized by the Windows
 | `ProfilesRead_d` | real |
 | `AppUsageCollectionStatus_s` | string |
 | `ExeUsage1_s` ... `ExeUsage10_s` | string |
-| `RunId_g` | string (GUID) |
+| `RunId_g` | string (holds a GUID) |
 | `RowIndex_d` | real |
 | `RowCount_d` | real |
 
@@ -349,35 +351,10 @@ New deployments from this repository (the **Deploy to Azure** button, `infra/mai
 |---|---|
 | `TimeGenerated` | datetime |
 | `ComputerName_s` | string |
-| `ManagedDeviceID_g` | string (GUID) |
+| `ManagedDeviceID_g` | string (holds a GUID) |
 | `ListedDrivers1_s` ... `ListedDrivers10_s` | string |
 
 Same slot convention. Each `ListedDrivers` slot holds a chunk of the driver list.
-
-### PowerStacksAppUsage_CL (legacy)
-
-This table is from the earlier prototype collector and is no longer used: App Usage writes only to `PowerStacksAppInventory_CL`. `postdeploy/New-PowerStacksInventoryTables.ps1` still creates it, pending a decision on whether to remove it. Its schema is listed here for reference only.
-
-| Column | Type | Description |
-|---|---|---|
-| `TimeGenerated` | datetime | Ingestion timestamp. |
-| `ComputerName_s` | string | Device hostname. |
-| `ManagedDeviceID_g` | string (GUID) | Intune managed device ID. Joins to `PowerStacksDeviceInventory_CL`. |
-| `UserSid_s` | string | Raw Windows SID of the user the row is attributed to. |
-| `UserSidType_s` | string | One of `CloudOnly`, `Hybrid`, `System`, `Service`, `Unknown`. |
-| `AadUserId_g` | string (GUID) | Microsoft Entra object ID. Decoded from the SID locally for cloud-only users. Populated from `dsregcmd` for the currently signed-in hybrid user. Empty for unloaded hybrid profiles and for service accounts. |
-| `UPN_s` | string | User principal name resolved from the IdentityStore cache. |
-| `UserName_s` | string | Local user name. |
-| `ResolvedAppName_s` | string | Add/Remove Programs display name when the exe could be resolved, otherwise empty. |
-| `Publisher_s` | string | Add/Remove Programs publisher when known. |
-| `ProductCode_g` | string (GUID) | MSI product code when the exe maps to an MSI-installed product. |
-| `ExeInfo_s` | string | Exe basename for Win32 rows, or the SRUM-decorated AppX identifier for UWP rows. |
-| `ResolutionSource_s` | string | One of `ARP`, `ARP (ambiguous)`, `UWP`, `None`. Indicates how the exe was resolved. |
-| `LastUsedTime` | datetime | Most recent time the user touched the app (high-water mark; never regresses). |
-| `FirstSeen` | datetime | First time this (user, app) ledger entry was written. |
-| `InFocusSeconds` | integer | Accumulated in-focus or tracked-activity time. |
-
-The prototype schema was per user and app rather than per device.
 
 ---
 
